@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+    <title>⚡ SMC AI · DUAL CHARTS</title>
+    <script src="https://s3.tradingview.com/tv.js">
+    </script>
+    <style>
+        /* ─── reset & base ─── */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+        body {
+            background: #f0f4f8;
+            padding: 16px;
+            min-height: 100vh;
+        }
+        .app-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* ─── divergence card (pink edge) ─── */
+        .divergence-card {
+            border-left: 4px solid #db2777;
+            background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 100%);
+            border-radius: 18px;
+            border: 1px solid #f9a8d4;
+            overflow: hidden;
+            box-shadow: 0 2px 16px rgba(15, 23, 42, 0.08);
+        }
+        .divergence-card .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 18px;
+            background: #fce7f3;
+            border-bottom: 1px solid #f9a8d4;
+            font-weight: 800;
+            font-size: 0.8rem;
+            flex-wrap: wrap;
+            gap: 10px;
+            color: #9d174d;
+        }
+        .divergence-card .card-body {
+            padding: 12px 14px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        .divergence-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.62rem;
+        }
+        .divergence-table th {
+            background: #fdf2f8;
+            padding: 6px 4px;
+            font-weight: 800;
+            color: #9d174d;
+            letter-spacing: 0.04em;
+            font-size: 0.55rem;
+            border-bottom: 2px solid #f9a8d4;
+            text-transform: uppercase;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+        }
+        .divergence-table td {
+            padding: 5px 4px;
+            border-bottom: 1px solid #fce7f3;
+            color: #475569;
+            text-align: center;
+            cursor: pointer;
+            transition: background 0.15s;
+            font-size: 0.58rem;
+        }
+        .divergence-table tr:hover td {
+            background: #fdf2f8;
+        }
+        .divergence-table .clickable-row {
+            cursor: pointer;
+        }
+        .divergence-table .clickable-row:hover td {
+            background: #fce7f3;
+        }
+
+        .positive { color: #059669; font-weight: 800; }
+        .negative { color: #dc2626; font-weight: 800; }
+        .outperform-badge {
+            background: #fbcfe8;
+            color: #9d174d;
+            border: 1px solid #f472b6;
+            font-weight: 900;
+            padding: 1px 8px;
+            border-radius: 40px;
+            font-size: 0.5rem;
+            display: inline-block;
+            animation: glow-pink 1.5s infinite alternate;
+        }
+        @keyframes glow-pink {
+            0% { box-shadow: 0 0 4px #f472b6; }
+            100% { box-shadow: 0 0 14px #ec4899; }
+        }
+        .underperform-badge {
+            background: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #93c5fd;
+            padding: 1px 8px;
+            border-radius: 40px;
+            font-size: 0.5rem;
+            display: inline-block;
+        }
+        .neutral-badge {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+            padding: 1px 8px;
+            border-radius: 40px;
+            font-size: 0.5rem;
+            display: inline-block;
+        }
+        .btc-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 700;
+            font-size: 0.7rem;
+        }
+        .btc-status .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .btc-status .dot.bull { background: #059669; }
+        .btc-status .dot.bear { background: #dc2626; }
+        .btc-status .dot.neutral { background: #94a3b8; }
+
+        /* CVD strip */
+        .cvd-alert-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            background: #fdf2f8;
+            border-radius: 12px;
+            border: 2px solid #f472b6;
+            margin-bottom: 8px;
+            min-height: 30px;
+            transition: all 0.3s;
+        }
+        .cvd-alert-strip .strip-label {
+            font-size: 0.6rem;
+            font-weight: 800;
+            color: #9d174d;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .cvd-alert-strip .strip-item {
+            background: white;
+            padding: 1px 10px 1px 6px;
+            border-radius: 40px;
+            border: 1px solid #f472b6;
+            font-size: 0.6rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            animation: pulse-cvd 1.5s infinite alternate;
+        }
+        .cvd-alert-strip .strip-item .cvd-symbol { color: #0f172a; }
+        .cvd-alert-strip .strip-item .cvd-type { color: #9d174d; background: #fce7f3; padding: 0 4px; border-radius: 20px; }
+        .cvd-alert-strip .strip-empty { font-size: 0.55rem; color: #94a3b8; }
+        @keyframes pulse-cvd {
+            0% { box-shadow: 0 0 4px #f472b6; }
+            100% { box-shadow: 0 0 14px #ec4899; }
+        }
+
+        .active-patterns-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-bottom: 8px;
+            padding: 4px 8px;
+            background: rgba(255,255,255,0.6);
+            border-radius: 12px;
+            border: 1px solid #f9a8d4;
+        }
+        .active-patterns-container .ap-label {
+            font-size: 0.55rem;
+            font-weight: 700;
+            color: #9d174d;
+            margin-right: 4px;
+        }
+        .ap-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            background: white;
+            padding: 1px 8px 1px 4px;
+            border-radius: 40px;
+            border: 1px solid #f9a8d4;
+            font-size: 0.55rem;
+            font-weight: 700;
+            color: #9d174d;
+        }
+        .ap-item .ap-symbol { color: #0f172a; }
+        .ap-item .ap-pattern { background: #fce7f3; padding: 0 4px; border-radius: 20px; color: #9d174d; }
+
+        /* ─── toolbar ─── */
+        .toolbar-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            padding: 6px 10px;
+            background: white;
+            border-radius: 12px;
+            border: 1px solid #f9a8d4;
+            margin-bottom: 8px;
+        }
+        .toolbar-row .btn {
+            background: #fce7f3;
+            border: 1px solid #f9a8d4;
+            padding: 3px 12px;
+            border-radius: 40px;
+            font-size: 0.6rem;
+            font-weight: 700;
+            cursor: pointer;
+            color: #9d174d;
+            transition: 0.2s;
+        }
+        .toolbar-row .btn:hover {
+            background: #fbcfe8;
+        }
+        .toolbar-row .btn-primary {
+            background: #db2777;
+            border-color: #db2777;
+            color: white;
+        }
+        .toolbar-row .btn-primary:hover {
+            background: #be185d;
+        }
+        .toolbar-row .scratch-input {
+            background: #fdf2f8;
+            border: 1px solid #f9a8d4;
+            border-radius: 8px;
+            padding: 3px 8px;
+            font-size: 0.65rem;
+            color: #0f172a;
+            outline: none;
+            width: 100px;
+        }
+        .toolbar-row .scratch-input:focus {
+            border-color: #db2777;
+            box-shadow: 0 0 0 3px rgba(219, 39, 119, 0.15);
+        }
+        .pin-indicator {
+            font-size: 0.55rem;
+            color: #9d174d;
+            font-weight: 700;
+            background: #fbcfe8;
+            padding: 2px 10px;
+            border-radius: 40px;
+            border: 1px solid #f472b6;
+        }
+        .pin-indicator .pin-coin {
+            color: #0f172a;
+            font-weight: 900;
+        }
+        .coin-count {
+            font-size: 0.55rem;
+            color: #94a3b8;
+            font-weight: 600;
+        }
+
+        /* ─── DUAL CHARTS ─── */
+        .dual-chart-row {
+            display: flex;
+            gap: 16px;
+            flex-wrap: nowrap;
+            width: 100%;
+        }
+        .chart-container {
+            flex: 1;
+            min-width: 0;
+            background: #ffffff;
+            border-radius: 18px;
+            border: 1px solid #e2e8f0;
+            overflow: hidden;
+            box-shadow: 0 2px 16px rgba(15, 23, 42, 0.08);
+            display: flex;
+            flex-direction: column;
+        }
+        .chart-container .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 14px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .chart-container .chart-header span {
+            font-size: 0.75rem;
+            font-weight: 900;
+            color: #0f172a;
+        }
+        .chart-box-wrapper {
+            position: relative;
+            width: 100%;
+            min-height: 480px;
+            height: 480px;
+            background: #f8fafc;
+            flex: 1;
+        }
+        .chart-box {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* small chart input */
+        .chart-toolbar {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        .chart-toolbar .scratch-input-sm {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 2px 8px;
+            font-size: 0.6rem;
+            color: #0f172a;
+            outline: none;
+            width: 80px;
+        }
+        .chart-toolbar .btn-sm {
+            background: #dbeafe;
+            border: 1px solid #93c5fd;
+            padding: 2px 10px;
+            border-radius: 6px;
+            font-size: 0.55rem;
+            font-weight: 700;
+            cursor: pointer;
+            color: #1d4ed8;
+            transition: 0.2s;
+        }
+        .chart-toolbar .btn-sm:hover {
+            background: #bfdbfe;
+        }
+
+        /* scroll */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+        /* responsive */
+        @media (max-width: 900px) {
+            .dual-chart-row {
+                flex-direction: column;
+            }
+            .chart-box-wrapper {
+                min-height: 340px;
+                height: 340px;
+            }
+        }
+        @media (max-width: 600px) {
+            .chart-box-wrapper {
+                min-height: 280px;
+                height: 280px;
+            }
+            .divergence-table {
+                font-size: 0.5rem;
+            }
+            .divergence-table th,
+            .divergence-table td {
+                padding: 2px 2px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+
+    <!-- ===== DIVERGENCE CARD ===== -->
+    <div class="divergence-card" id="divergenceCard">
+        <div class="card-header">
+            <span>📊 SMC DIVERGENCE & STRENGTH MATRIX</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span id="btcDivergenceStatus" class="btc-status">
+                    <span class="dot neutral" id="divBtcDot"></span>
+                    <span id="divBtcLabel">BTC: --</span>
+                </span>
+                <span class="pin-indicator" id="pinIndicator">📌 PIN: <span class="pin-coin" id="pinnedCoinDisplay">NONE</span></span>
+                <span class="coin-count" id="coinCountDisplay">0 coins</span>
+            </div>
+        </div>
+        <div class="card-body">
+
+            <!-- toolbar -->
+            <div class="toolbar-row">
+                <span style="font-size:0.55rem;font-weight:800;color:#9d174d;">🔍 SCRATCH:</span>
+                <input type="text" id="scratchInput" class="scratch-input" placeholder="e.g. SOLUSDT" value="BTCUSDT">
+                <button class="btn btn-primary" id="scratchBtn">🔍 LOAD</button>
+                <button class="btn" id="pinBtn">📌 PIN</button>
+                <button class="btn" id="unpinBtn">✕ UNPIN</button>
+                <span style="font-size:0.5rem;color:#94a3b8;margin-left:auto;">⬆️ Sorted by LIVE% (highest first)</span>
+            </div>
+
+            <!-- CVD alert strip -->
+            <div id="cvdAlertStrip" class="cvd-alert-strip">
+                <span class="strip-label">📊 CVD DIVERGENCE:</span>
+                <span class="strip-empty">No divergence detected</span>
+            </div>
+
+            <!-- Active patterns -->
+            <div id="activePatternsContainer" class="active-patterns-container">
+                <span class="ap-label">⚡ ACTIVE PATTERNS:</span>
+                <span style="font-size:0.55rem;color:#94a3b8;">Scanning...</span>
+            </div>
+
+            <!-- ===== TABLE ===== -->
+            <div style="max-height:520px;overflow-y:auto;">
+                <table class="divergence-table" id="divergenceTable">
+                    <thead>
+                        <tr>
+                            <th>📌</th>
+                            <th>SYMBOL</th>
+                            <th>PRICE</th>
+                            <th>24h%</th>
+                            <th>1h%</th>
+                            <th>LIVE%</th>
+                            <th>BTC 1h%</th>
+                            <th>DIFF %</th>
+                            <th>STR</th>
+                            <th>SIGNAL</th>
+                        </tr>
+                    </thead>
+                    <tbody id="divergenceTbody">
+                        <tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:12px;">⏳ Loading market data...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ===== DUAL CHARTS SIDE BY SIDE ===== -->
+    <div class="dual-chart-row">
+
+        <!-- CHART 1 -->
+        <div class="chart-container" id="chartContainer1">
+            <div class="chart-header">
+                <span id="chartTitle1">📈 CHART 1: BTCUSDT</span>
+                <div class="chart-toolbar">
+                    <input type="text" id="chartScratchInput1" class="scratch-input-sm" placeholder="Coin" value="BTCUSDT">
+                    <button class="btn-sm" id="chartScratchBtn1">LOAD</button>
+                </div>
+            </div>
+            <div class="chart-box-wrapper" id="chartWrapper1">
+                <div id="tvChartContainer1" class="chart-box"></div>
+            </div>
+        </div>
+
+        <!-- CHART 2 -->
+        <div class="chart-container" id="chartContainer2">
+            <div class="chart-header">
+                <span id="chartTitle2">📈 CHART 2: ETHUSDT</span>
+                <div class="chart-toolbar">
+                    <input type="text" id="chartScratchInput2" class="scratch-input-sm" placeholder="Coin" value="ETHUSDT">
+                    <button class="btn-sm" id="chartScratchBtn2">LOAD</button>
+                </div>
+            </div>
+            <div class="chart-box-wrapper" id="chartWrapper2">
+                <div id="tvChartContainer2" class="chart-box"></div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    // ================================================================
+    //  ALL COINS (from your list)
+    // ================================================================
+
+    const ALL_COINS = [
+        'NEAR', 'ZEC', 'WLD', 'ONDO', 'ASTER', 'RENDER', 'DEXE', 'FET', 'PUMP', 'PENGU',
+        'JUP', 'JTO', 'ENA', 'ETHFI', 'ZRO', 'PENDLE', 'STX', 'SOL', 'ETH', 'DOT',
+        'AVAX', 'FARTCOIN', 'SUI', 'AAVE', 'TRUMP', 'OP', 'LINK', 'XLM', 'UNI', 'ETC',
+        'WIF', 'ENS', 'SEI', 'APE', 'DOGE', 'FIL', 'LDO', 'ICP', 'BNB', 'HBAR',
+        'AXS', 'BTC', 'GALA', 'SAND', 'TIA', 'API3', 'ATOM', 'XRP', 'INJ', 'LTC',
+        'ADA', 'BCH', 'TRX', 'NEIRO', 'ALGO', 'CRV', 'ARB', 'PAXG', 'BB', 'ENJ',
+        'BOME', 'KITE', 'CFX'
+    ];
+
+    const SYMBOLS = ALL_COINS.map(c => c + 'USDT');
+
+    let pinnedCoin = null;
+    let tvWidget1 = null;
+    let tvWidget2 = null;
+
+    // ================================================================
+    //  MOCK DATA GENERATOR
+    // ================================================================
+
+    function randomPrice(symbol) {
+        const base = symbol.includes('BTC') ? 98000 :
+                     symbol.includes('ETH') ? 3200 :
+                     symbol.includes('SOL') ? 180 :
+                     symbol.includes('BNB') ? 600 :
+                     symbol.includes('XRP') ? 2.4 :
+                     symbol.includes('ADA') ? 0.45 :
+                     symbol.includes('DOGE') ? 0.12 :
+                     symbol.includes('LINK') ? 14 :
+                     symbol.includes('DOT') ? 7 :
+                     symbol.includes('AVAX') ? 30 :
+                     symbol.includes('SUI') ? 2.0 :
+                     symbol.includes('AAVE') ? 180 :
+                     symbol.includes('UNI') ? 8 :
+                     symbol.includes('LTC') ? 80 :
+                     symbol.includes('BCH') ? 350 :
+                     symbol.includes('NEAR') ? 5 :
+                     symbol.includes('WLD') ? 3 :
+                     symbol.includes('FET') ? 1.5 :
+                     symbol.includes('INJ') ? 25 :
+                     symbol.includes('ATOM') ? 6 :
+                     symbol.includes('XLM') ? 0.3 :
+                     symbol.includes('ALGO') ? 0.2 :
+                     symbol.includes('CRV') ? 0.5 :
+                     symbol.includes('ARB') ? 0.8 :
+                     symbol.includes('OP') ? 1.5 :
+                     symbol.includes('SEI') ? 0.4 :
+                     symbol.includes('APT') ? 8 :
+                     symbol.includes('TIA') ? 5 :
+                     symbol.includes('WIF') ? 2 :
+                     symbol.includes('ENA') ? 0.6 :
+                     symbol.includes('ETHFI') ? 2 :
+                     symbol.includes('ZRO') ? 3 :
+                     symbol.includes('PENDLE') ? 4 :
+                     symbol.includes('STX') ? 1.5 :
+                     symbol.includes('GALA') ? 0.03 :
+                     symbol.includes('SAND') ? 0.4 :
+                     symbol.includes('AXS') ? 6 :
+                     symbol.includes('HBAR') ? 0.08 :
+                     symbol.includes('ICP') ? 9 :
+                     symbol.includes('FIL') ? 5 :
+                     symbol.includes('LDO') ? 2 :
+                     symbol.includes('ETC') ? 25 :
+                     symbol.includes('ENS') ? 20 :
+                     symbol.includes('APE') ? 1.2 :
+                     symbol.includes('FARTCOIN') ? 0.05 :
+                     symbol.includes('TRUMP') ? 8 :
+                     symbol.includes('PUMP') ? 0.01 :
+                     symbol.includes('PENGU') ? 0.02 :
+                     symbol.includes('DEXE') ? 6 :
+                     symbol.includes('RENDER') ? 6 :
+                     symbol.includes('ONDO') ? 0.8 :
+                     symbol.includes('ASTER') ? 0.7 :
+                     symbol.includes('PAXG') ? 2600 :
+                     symbol.includes('BB') ? 0.3 :
+                     symbol.includes('ENJ') ? 0.3 :
+                     symbol.includes('BOME') ? 0.01 :
+                     symbol.includes('KITE') ? 0.5 :
+                     symbol.includes('CFX') ? 0.15 :
+                     symbol.includes('TRX') ? 0.12 :
+                     symbol.includes('NEIRO') ? 0.1 :
+                     symbol.includes('API3') ? 2 : 10;
+        return base + (Math.random() - 0.5) * base * 0.03;
+    }
+
+    function randomChange() { return (Math.random() - 0.5) * 2.5; }
+
+    function generateCoinData(symbol) {
+        return {
+            symbol,
+            price: randomPrice(symbol),
+            change24h: randomChange() * 2.0,
+            change1h: randomChange(),
+            changeLive: randomChange() * 0.8 + 0.15,
+            btc1h: 0.0,
+        };
+    }
+
+    function generateMarketData() {
+        const data = SYMBOLS.map(s => generateCoinData(s));
+        const btc = data.find(d => d.symbol === 'BTCUSDT');
+        if (btc) {
+            btc.change24h = randomChange() * 1.2;
+            btc.change1h = randomChange() * 0.8;
+            btc.changeLive = randomChange() * 0.5;
+            data.forEach(d => d.btc1h = btc.change1h);
+        }
+        return data;
+    }
+
+    // ================================================================
+    //  RENDER DIVERGENCE MATRIX
+    // ================================================================
+
+    function updateDivergenceMatrix() {
+        const tbody = document.getElementById('divergenceTbody');
+        if (!tbody) return;
+
+        const coins = generateMarketData();
+        const btcData = coins.find(c => c.symbol === 'BTCUSDT');
+
+        if (btcData) {
+            const dot = document.getElementById('divBtcDot');
+            const label = document.getElementById('divBtcLabel');
+            if (dot) {
+                const trend = btcData.change1h >= 0.1 ? 'bull' : (btcData.change1h <= -0.1 ? 'bear' : 'neutral');
+                dot.className = 'dot ' + trend;
+            }
+            if (label) {
+                label.textContent = `BTC: ${btcData.change1h >= 0 ? '+' : ''}${btcData.change1h.toFixed(2)}%`;
+            }
+        }
+
+        document.getElementById('coinCountDisplay').textContent = coins.length + ' coins';
+
+        let altCoins = coins.filter(c => c.symbol !== 'BTCUSDT');
+        altCoins.sort((a, b) => b.changeLive - a.changeLive);
+
+        if (pinnedCoin) {
+            const pinIdx = altCoins.findIndex(c => c.symbol === pinnedCoin);
+            if (pinIdx > 0) {
+                const pinItem = altCoins.splice(pinIdx, 1)[0];
+                altCoins.unshift(pinItem);
+            }
+        }
+
+        let rows = '';
+
+        for (const coin of altCoins) {
+            const diff = coin.change1h - coin.btc1h;
+            const absDiff = Math.abs(diff);
+            const strength = Math.min(100, 50 + absDiff * 15);
+
+            let signalText = 'NEUTRAL';
+            let badgeClass = 'neutral-badge';
+            let extraGlow = '';
+
+            if (coin.btc1h < -0.2 && coin.change1h > 0.15) {
+                signalText = '⚡ OUTPERFORM';
+                badgeClass = 'outperform-badge';
+                extraGlow = ' style="animation:glow-pink 0.8s infinite alternate;"';
+            } else if (diff > 0.5) {
+                signalText = 'OUTPERFORM';
+                badgeClass = 'outperform-badge';
+            } else if (diff < -0.5) {
+                signalText = 'UNDERPERFORM';
+                badgeClass = 'underperform-badge';
+            } else {
+                signalText = 'NEUTRAL';
+                badgeClass = 'neutral-badge';
+            }
+
+            const rowStyle = (coin.btc1h < -0.2 && coin.change1h > 0.15) ? ' style="background:#fdf2f8;"' : '';
+            const color24 = coin.change24h >= 0 ? 'positive' : 'negative';
+            const color1h  = coin.change1h  >= 0 ? 'positive' : 'negative';
+            const colorLive= coin.changeLive>= 0 ? 'positive' : 'negative';
+            const colorDiff= diff >= 0 ? 'positive' : 'negative';
+
+            const isPinned = (pinnedCoin === coin.symbol);
+            const pinStar = isPinned ? '📌' : '☆';
+
+            rows += `<tr class="clickable-row" data-symbol="${coin.symbol}"${rowStyle}>
+                <td style="font-size:0.7rem;">${pinStar}</td>
+                <td style="font-weight:700;color:#0f172a;font-size:0.65rem;">${coin.symbol}</td>
+                <td style="font-family:'JetBrains Mono',monospace;font-size:0.55rem;">$${coin.price.toFixed(2)}</td>
+                <td class="${color24}">${coin.change24h >= 0 ? '+' : ''}${coin.change24h.toFixed(2)}%</td>
+                <td class="${color1h}">${coin.change1h >= 0 ? '+' : ''}${coin.change1h.toFixed(2)}%</td>
+                <td class="${colorLive}" style="font-weight:900;font-size:0.7rem;">${coin.changeLive >= 0 ? '+' : ''}${coin.changeLive.toFixed(2)}%</td>
+                <td class="${coin.btc1h >= 0 ? 'positive' : 'negative'}">${coin.btc1h >= 0 ? '+' : ''}${coin.btc1h.toFixed(2)}%</td>
+                <td class="${colorDiff}">${diff >= 0 ? '+' : ''}${diff.toFixed(2)}%</td>
+                <td style="font-weight:800;color:#475569;font-size:0.55rem;">${strength.toFixed(0)}</td>
+                <td><span class="${badgeClass}"${extraGlow}>${signalText}</span></td>
+            </tr>`;
+        }
+
+        if (rows === '') {
+            rows = '<tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:12px;">No coins to display</td></tr>';
+        }
+        tbody.innerHTML = rows;
+
+        document.querySelectorAll('#divergenceTbody .clickable-row').forEach(tr => {
+            tr.addEventListener('click', function() {
+                const sym = this.dataset.symbol;
+                if (sym) {
+                    loadChart1(sym);
+                    loadChart2(sym);
+                }
+            });
+        });
+
+        document.getElementById('pinnedCoinDisplay').textContent = pinnedCoin || 'NONE';
+
+        // Active Patterns (mock)
+        const patternsContainer = document.getElementById('activePatternsContainer');
+        const patterns = [
+            'CHoCH 🔄 BULLISH', 'SWEEP 🟣 LOW LIQ', 'OB 🟩 BULL ORDER BLOCK',
+            'BOS 🔺 BULLISH', 'FVG ⬆️ BULLISH GAP', 'EQH ⚡ EQUAL HIGHS',
+            'SWEEP 🟣 HIGH LIQ', 'CHoCH 🔄 BEARISH', 'OB 🟥 BEAR ORDER BLOCK'
+        ];
+        const shuffled = altCoins.sort(() => Math.random() - 0.5).slice(0, 12);
+        let patternHtml = '<span class="ap-label">⚡ ACTIVE PATTERNS:</span>';
+        for (let i = 0; i < Math.min(shuffled.length, 10); i++) {
+            const p = shuffled[i];
+            const pat = patterns[i % patterns.length];
+            patternHtml += `<span class="ap-item"><span class="ap-symbol">${p.symbol}</span><span class="ap-pattern">${pat}</span></span>`;
+        }
+        patternsContainer.innerHTML = patternHtml;
+
+        // CVD strip (mock)
+        const strip = document.getElementById('cvdAlertStrip');
+        const types = ['BULLISH 🟢', 'BEARISH 🔴'];
+        const divCoins = altCoins.sort(() => Math.random() - 0.5).slice(0, 4);
+        let stripHtml = '<span class="strip-label">📊 CVD DIVERGENCE:</span>';
+        if (divCoins.length === 0) {
+            stripHtml += '<span class="strip-empty">No divergence detected</span>';
+        } else {
+            for (let i = 0; i < Math.min(divCoins.length, 4); i++) {
+                const d = divCoins[i];
+                const type = types[i % types.length];
+                stripHtml += `<span class="strip-item"><span class="cvd-symbol">${d.symbol}</span><span class="cvd-type">${type}</span></span>`;
+            }
+        }
+        strip.innerHTML = stripHtml;
+    }
+
+    // ================================================================
+    //  TRADINGVIEW CHARTS (DUAL)
+    // ================================================================
+
+    function loadChart1(symbol) {
+        if (!symbol) return;
+        let clean = symbol.toUpperCase().trim();
+        if (!clean.endsWith('USDT')) clean += 'USDT';
+
+        document.getElementById('chartTitle1').textContent = `📈 CHART 1: ${clean}`;
+        document.getElementById('chartScratchInput1').value = clean;
+
+        if (tvWidget1) {
+            try { tvWidget1.remove(); } catch(e) {}
+            tvWidget1 = null;
+        }
+
+        tvWidget1 = new TradingView.widget({
+            width: "100%",
+            height: "100%",
+            symbol: "BINANCE:" + clean + ".P",
+            interval: "5",
+            theme: "light",
+            container_id: "tvChartContainer1",
+            studies: ["MASimple@tv-basicstudies", "RSI@tv-basicstudies"],
+            locale: "en",
+            autosize: true,
+            style: "1",
+            toolbar_bg: "#f8fafc",
+            enable_publishing: false,
+            hide_side_toolbar: false,
+            allow_symbol_change: false,
+            save_image: false,
+        });
+    }
+
+    function loadChart2(symbol) {
+        if (!symbol) return;
+        let clean = symbol.toUpperCase().trim();
+        if (!clean.endsWith('USDT')) clean += 'USDT';
+
+        document.getElementById('chartTitle2').textContent = `📈 CHART 2: ${clean}`;
+        document.getElementById('chartScratchInput2').value = clean;
+
+        if (tvWidget2) {
+            try { tvWidget2.remove(); } catch(e) {}
+            tvWidget2 = null;
+        }
+
+        tvWidget2 = new TradingView.widget({
+            width: "100%",
+            height: "100%",
+            symbol: "BINANCE:" + clean + ".P",
+            interval: "15",
+            theme: "light",
+            container_id: "tvChartContainer2",
+            studies: ["MASimple@tv-basicstudies", "StochRSI@tv-basicstudies"],
+            locale: "en",
+            autosize: true,
+            style: "1",
+            toolbar_bg: "#f8fafc",
+            enable_publishing: false,
+            hide_side_toolbar: false,
+            allow_symbol_change: false,
+            save_image: false,
+        });
+    }
+
+    // ================================================================
+    //  PIN / UNPIN / SCRATCH
+    // ================================================================
+
+    function pinCurrentCoin() {
+        const input = document.getElementById('scratchInput').value.trim().toUpperCase();
+        if (!input) return;
+        let sym = input;
+        if (!sym.endsWith('USDT')) sym += 'USDT';
+        if (!SYMBOLS.includes(sym)) {
+            alert('Coin not in list. Total coins: ' + SYMBOLS.length);
+            return;
+        }
+        pinnedCoin = sym;
+        document.getElementById('pinnedCoinDisplay').textContent = pinnedCoin;
+        updateDivergenceMatrix();
+        loadChart1(sym);
+        loadChart2(sym);
+    }
+
+    function unpinCoin() {
+        pinnedCoin = null;
+        document.getElementById('pinnedCoinDisplay').textContent = 'NONE';
+        updateDivergenceMatrix();
+    }
+
+    function scratchLoad() {
+        const input = document.getElementById('scratchInput').value.trim().toUpperCase();
+        if (!input) return;
+        let sym = input;
+        if (!sym.endsWith('USDT')) sym += 'USDT';
+        if (!SYMBOLS.includes(sym)) {
+            alert('Coin not in list. Total coins: ' + SYMBOLS.length);
+            return;
+        }
+        if (pinnedCoin) {
+            pinnedCoin = sym;
+            document.getElementById('pinnedCoinDisplay').textContent = pinnedCoin;
+        }
+        loadChart1(sym);
+        loadChart2(sym);
+        updateDivergenceMatrix();
+    }
+
+    // ================================================================
+    //  INIT
+    // ================================================================
+
+    updateDivergenceMatrix();
+
+    // Load default charts
+    setTimeout(() => {
+        loadChart1('BTCUSDT');
+        loadChart2('ETHUSDT');
+    }, 600);
+
+    setInterval(updateDivergenceMatrix, 8000);
+
+    // ---- event listeners ----
+    document.getElementById('scratchBtn').addEventListener('click', scratchLoad);
+    document.getElementById('scratchInput').addEventListener('keyup', (e) => {
+        if (e.key === 'Enter') scratchLoad();
+    });
+
+    document.getElementById('pinBtn').addEventListener('click', pinCurrentCoin);
+    document.getElementById('unpinBtn').addEventListener('click', unpinCoin);
+
+    document.getElementById('chartScratchBtn1').addEventListener('click', () => {
+        const val = document.getElementById('chartScratchInput1').value.trim().toUpperCase();
+        if (val) loadChart1(val);
+    });
+    document.getElementById('chartScratchInput1').addEventListener('keyup', (e) => {
+        if (e.key === 'Enter') {
+            const val = document.getElementById('chartScratchInput1').value.trim().toUpperCase();
+            if (val) loadChart1(val);
+        }
+    });
+
+    document.getElementById('chartScratchBtn2').addEventListener('click', () => {
+        const val = document.getElementById('chartScratchInput2').value.trim().toUpperCase();
+        if (val) loadChart2(val);
+    });
+    document.getElementById('chartScratchInput2').addEventListener('keyup', (e) => {
+        if (e.key === 'Enter') {
+            const val = document.getElementById('chartScratchInput2').value.trim().toUpperCase();
+            if (val) loadChart2(val);
+        }
+    });
+
+    console.log('✅ DUAL CHARTS loaded with ' + SYMBOLS.length + ' coins');
+</script>
+
+</body>
+</html>
